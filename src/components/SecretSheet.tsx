@@ -11,11 +11,12 @@ import {
   type SecretPayload,
   type SecretType,
 } from '../types';
-import { ApiServiceIcon, AppleIcon, GoogleIcon, SiteIcon } from './BrandIcons';
+import { ApiServiceIcon, AppleIcon, GoogleIcon, SamsungPassIcon, SiteIcon } from './BrandIcons';
 
 interface SecretSheetProps {
   mode: 'view' | 'create' | 'edit';
   secret?: DecryptedSecret | null;
+  initialDraft?: Partial<SecretPayload> | null;
   onClose: () => void;
   onSave: (payload: SecretPayload, existingId?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -33,23 +34,33 @@ const TYPE_OPTIONS: { id: SecretType; label: string }[] = [
 export function SecretSheet({
   mode,
   secret,
+  initialDraft,
   onClose,
   onSave,
   onDelete,
   onSwitchToEdit,
 }: SecretSheetProps) {
-  const [type, setType] = useState<SecretType>(secret?.type ?? 'password');
+  const initialType = secret?.type ?? initialDraft?.type ?? 'password';
+  const [type, setType] = useState<SecretType>(initialType);
   const [category, setCategory] = useState(
-    secret?.category ?? DEFAULT_CATEGORIES[secret?.type ?? 'password']
+    secret?.category ?? initialDraft?.category ?? DEFAULT_CATEGORIES[initialType]
   );
-  const [categoryTouched, setCategoryTouched] = useState(Boolean(secret));
-  const [title, setTitle] = useState(secret?.title ?? '');
-  const [value, setValue] = useState(secret?.value ?? '');
-  const [username, setUsername] = useState(secret?.username ?? '');
-  const [authMethod, setAuthMethod] = useState<AuthMethod>(secret?.authMethod ?? 'standard');
-  const [siteId, setSiteId] = useState<PasswordSiteId>(secret?.siteId ?? 'github');
-  const [serviceId, setServiceId] = useState<ApiServiceId>(secret?.serviceId ?? 'google_ai_studio');
-  const [notes, setNotes] = useState(secret?.notes ?? '');
+  const [categoryTouched, setCategoryTouched] = useState(
+    Boolean(secret || initialDraft?.category)
+  );
+  const [title, setTitle] = useState(secret?.title ?? initialDraft?.title ?? '');
+  const [value, setValue] = useState(secret?.value ?? initialDraft?.value ?? '');
+  const [username, setUsername] = useState(secret?.username ?? initialDraft?.username ?? '');
+  const [authMethod, setAuthMethod] = useState<AuthMethod>(
+    secret?.authMethod ?? initialDraft?.authMethod ?? 'standard'
+  );
+  const [siteId, setSiteId] = useState<PasswordSiteId>(
+    secret?.siteId ?? initialDraft?.siteId ?? 'github'
+  );
+  const [serviceId, setServiceId] = useState<ApiServiceId>(
+    secret?.serviceId ?? initialDraft?.serviceId ?? 'google_ai_studio'
+  );
+  const [notes, setNotes] = useState(secret?.notes ?? initialDraft?.notes ?? '');
 
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -110,11 +121,18 @@ export function SecretSheet({
       return;
     }
 
+    const fallbackAuthValue =
+      authMethod === 'google'
+        ? 'Connexion Google'
+        : authMethod === 'apple'
+          ? 'Connexion Apple'
+          : 'Connexion Samsung Pass';
+
     const payload: SecretPayload = {
       type,
       category: cleanCategory,
       title: cleanTitle,
-      value: cleanValue || (authMethod === 'google' ? 'Connexion Google' : 'Connexion Apple'),
+      value: cleanValue || fallbackAuthValue,
       ...(type === 'password'
         ? {
             siteId,
@@ -152,6 +170,13 @@ export function SecretSheet({
       setSaving(false);
     }
   };
+
+  const authLabel =
+    secret?.authMethod === 'google'
+      ? 'Google'
+      : secret?.authMethod === 'apple'
+        ? 'Apple'
+        : 'Samsung Pass';
 
   return (
     <div
@@ -198,12 +223,10 @@ export function SecretSheet({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                    {secret.authMethod === 'google' ? (
-                      <GoogleIcon className="h-3 w-3" />
-                    ) : (
-                      <AppleIcon className="h-3 w-3" />
-                    )}
-                    <span>{secret.authMethod === 'google' ? 'Google' : 'Apple'}</span>
+                    {secret.authMethod === 'google' && <GoogleIcon className="h-3 w-3" />}
+                    {secret.authMethod === 'apple' && <AppleIcon className="h-3 w-3" />}
+                    {secret.authMethod === 'samsung_pass' && <SamsungPassIcon className="h-3 w-3" />}
+                    <span>{authLabel}</span>
                   </span>
                 </>
               )}
@@ -321,7 +344,7 @@ export function SecretSheet({
               <>
                 <div>
                   <label className="block text-xs text-[var(--text-muted)]">Site</label>
-                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
                     {PASSWORD_SITES.map((s) => (
                       <button
                         key={s.id}
@@ -342,27 +365,29 @@ export function SecretSheet({
 
                 <div>
                   <label className="block text-xs text-[var(--text-muted)]">Connexion</label>
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {(
                       [
                         { id: 'standard', label: 'Standard' },
                         { id: 'google', label: 'Google' },
                         { id: 'apple', label: 'Apple' },
+                        { id: 'samsung_pass', label: 'Samsung Pass' },
                       ] as const
                     ).map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => setAuthMethod(m.id)}
-                        className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                        className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors ${
                           authMethod === m.id
                             ? 'border-[var(--text-primary)] bg-[var(--accent-bg)] text-[var(--accent-fg)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                         }`}
                       >
-                        {m.id === 'google' && <GoogleIcon className="h-3.5 w-3.5" />}
-                        {m.id === 'apple' && <AppleIcon className="h-3.5 w-3.5" />}
-                        <span>{m.label}</span>
+                        {m.id === 'google' && <GoogleIcon className="h-3.5 w-3.5 shrink-0" />}
+                        {m.id === 'apple' && <AppleIcon className="h-3.5 w-3.5 shrink-0" />}
+                        {m.id === 'samsung_pass' && <SamsungPassIcon className="h-3.5 w-3.5 shrink-0" />}
+                        <span className="truncate">{m.label}</span>
                       </button>
                     ))}
                   </div>

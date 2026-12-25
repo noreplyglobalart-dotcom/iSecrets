@@ -37,6 +37,41 @@ function secretsCacheKey(uid: string): string {
   return `isecrets_secrets_${uid}`;
 }
 
+function vaultMetaDocRef(uid: string, provider: 'google' | 'credentials') {
+  if (provider === 'credentials') {
+    return doc(db, 'credentialVaults', uid, 'meta', 'meta');
+  }
+  return doc(db, 'users', uid, 'vault', 'meta');
+}
+
+function vaultMetaPath(uid: string, provider: 'google' | 'credentials'): string {
+  if (provider === 'credentials') {
+    return `credentialVaults/${uid}/meta/meta`;
+  }
+  return `users/${uid}/vault/meta`;
+}
+
+function secretsCollectionRef(uid: string, provider: 'google' | 'credentials') {
+  if (provider === 'credentials') {
+    return collection(db, 'credentialVaults', uid, 'secrets');
+  }
+  return collection(db, 'users', uid, 'secrets');
+}
+
+function secretDocRef(uid: string, secretId: string, provider: 'google' | 'credentials') {
+  if (provider === 'credentials') {
+    return doc(db, 'credentialVaults', uid, 'secrets', secretId);
+  }
+  return doc(db, 'users', uid, 'secrets', secretId);
+}
+
+function secretColPath(uid: string, provider: 'google' | 'credentials'): string {
+  if (provider === 'credentials') {
+    return `credentialVaults/${uid}/secrets`;
+  }
+  return `users/${uid}/secrets`;
+}
+
 function timestampToMs(value: unknown, fallback: number): number {
   if (value && typeof value === 'object' && 'toMillis' in value) {
     return (value as Timestamp).toMillis();
@@ -61,7 +96,11 @@ export function loadLastSession(): CachedUserSession | null {
   try {
     const raw = localStorage.getItem(LAST_SESSION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as CachedUserSession;
+    const parsed = JSON.parse(raw) as CachedUserSession;
+    return {
+      ...parsed,
+      provider: parsed.provider ?? 'google',
+    };
   } catch {
     return null;
   }
@@ -103,15 +142,18 @@ export function loadLocalEncryptedSecrets(uid: string): EncryptedSecretRecord[] 
   }
 }
 
-export async function fetchVaultMeta(uid: string): Promise<VaultMetaEnvelope | null> {
+export async function fetchVaultMeta(
+  uid: string,
+  provider: 'google' | 'credentials' = 'google'
+): Promise<VaultMetaEnvelope | null> {
   const local = loadLocalVaultMeta(uid);
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return local;
   }
 
-  const path = `users/${uid}/vault/meta`;
+  const path = vaultMetaPath(uid, provider);
   try {
-    const snap = await getDoc(doc(db, 'users', uid, 'vault', 'meta'));
+    const snap = await getDoc(vaultMetaDocRef(uid, provider));
     if (!snap.exists()) {
       return local;
     }
@@ -134,13 +176,17 @@ export async function fetchVaultMeta(uid: string): Promise<VaultMetaEnvelope | n
   }
 }
 
-export async function persistVaultMeta(uid: string, meta: VaultMetaEnvelope): Promise<void> {
+export async function persistVaultMeta(
+  uid: string,
+  meta: VaultMetaEnvelope,
+  provider: 'google' | 'credentials' = 'google'
+): Promise<void> {
   saveLocalVaultMeta(uid, meta);
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
-  const path = `users/${uid}/vault/meta`;
+  const path = vaultMetaPath(uid, provider);
   try {
-    await setDoc(doc(db, 'users', uid, 'vault', 'meta'), {
+    await setDoc(vaultMetaDocRef(uid, provider), {
       ownerId: uid,
       kdfSalt: meta.kdfSalt,
       kdfIterations: meta.kdfIterations,
@@ -151,7 +197,6 @@ export async function persistVaultMeta(uid: string, meta: VaultMetaEnvelope): Pr
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    // Allow offline vault creation silently
     if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
       return;
     }
@@ -159,18 +204,19 @@ export async function persistVaultMeta(uid: string, meta: VaultMetaEnvelope): Pr
   }
 }
 
-export async function syncAndLoadEncryptedSecrets(uid: string): Promise<EncryptedSecretRecord[]> {
+export async function syncAndLoadEncryptedSecrets(
+  uid: string,
+  provider: 'google' | 'credentials' = 'google'
+): Promise<EncryptedSecretRecord[]> {
   const localRecords = loadLocalEncryptedSecrets(uid);
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return localRecords.filter((r) => !r.deleted);
   }
 
-  // Push any pending offline mutations first
   for (const record of localRecords) {
     if (!record.pendingSync) continue;
-    const docPath = `users/${uid}/secrets/${record.id}`;
-    const ref = doc(db, 'users', uid, 'secrets', record.id);
+    const ref = secretDocRef(uid, record.id, provider);
     try {
       if (record.deleted) {
         await deleteDoc(ref);
@@ -196,14 +242,13 @@ export async function syncAndLoadEncryptedSecrets(uid: string): Promise<Encrypte
       }
     } catch {
       // Leave pending for next sync attempt
-      console.warn('Deferred sync for secret', docPath);
     }
   }
 
-  const colPath = `users/${uid}/secrets`;
+  const colPath = secretColPath(uid, provider);
   try {
     const q = query(
-      collection(db, 'users', uid, 'secrets'),
+      secretsCollectionRef(uid, provider),
       where('ownerId', '==', uid),
       limit(200)
     );
@@ -221,7 +266,6 @@ export async function syncAndLoadEncryptedSecrets(uid: string): Promise<Encrypte
       };
     });
 
-    // Preserve any records that failed to sync
     const pendingUnsynced = localRecords.filter(
       (l) => l.pendingSync && !l.deleted && !remoteRecords.some((r) => r.id === l.id)
     );
@@ -265,7 +309,8 @@ export async function saveEncryptedSecret(
   uid: string,
   dek: CryptoKey,
   payload: SecretPayload,
-  existingId?: string
+  existingId?: string,
+  provider: 'google' | 'credentials' = 'google'
 ): Promise<DecryptedSecret> {
   const id = existingId || generateSecretId();
   const isUpdate = Boolean(existingId);
@@ -290,8 +335,8 @@ export async function saveEncryptedSecret(
   saveLocalEncryptedSecrets(uid, nextLocal);
 
   if (typeof navigator === 'undefined' || navigator.onLine) {
-    const path = `users/${uid}/secrets/${id}`;
-    const ref = doc(db, 'users', uid, 'secrets', id);
+    const path = `${secretColPath(uid, provider)}/${id}`;
+    const ref = secretDocRef(uid, id, provider);
     try {
       if (isUpdate) {
         await updateDoc(ref, {
@@ -333,7 +378,11 @@ export async function saveEncryptedSecret(
   };
 }
 
-export async function removeEncryptedSecret(uid: string, id: string): Promise<void> {
+export async function removeEncryptedSecret(
+  uid: string,
+  id: string,
+  provider: 'google' | 'credentials' = 'google'
+): Promise<void> {
   const localList = loadLocalEncryptedSecrets(uid);
   const online = typeof navigator === 'undefined' ? true : navigator.onLine;
 
@@ -350,9 +399,9 @@ export async function removeEncryptedSecret(uid: string, id: string): Promise<vo
     localList.filter((r) => r.id !== id)
   );
 
-  const path = `users/${uid}/secrets/${id}`;
+  const path = `${secretColPath(uid, provider)}/${id}`;
   try {
-    await deleteDoc(doc(db, 'users', uid, 'secrets', id));
+    await deleteDoc(secretDocRef(uid, id, provider));
   } catch (error) {
     if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
       saveLocalEncryptedSecrets(

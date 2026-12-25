@@ -63,6 +63,50 @@
         "updatedAt"
       ]
     },
+    "Pin6Meta": {
+      "title": "Pin6Meta",
+      "description": "PBKDF2-SHA256 verifier for the owner's 6-digit Note transfer security code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pin6Salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "pin6Verifier": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "kdfIterations": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "pin6Salt",
+        "pin6Verifier",
+        "kdfIterations",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "EncryptedSecret": {
       "title": "EncryptedSecret",
       "description": "Opaque AES-256-GCM encrypted secret record. Category, title, value, type, service, and notes exist only inside ciphertext.",
@@ -70,7 +114,7 @@
       "properties": {
         "ownerId": {
           "type": "string",
-          "description": "Firebase Auth UID of the secret owner.",
+          "description": "Owner identifier.",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -112,6 +156,66 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CredentialAccount": {
+      "title": "CredentialAccount",
+      "description": "Zero-knowledge username/password verifier document keyed by SHA-256 hash of normalized username (no listing allowed).",
+      "type": "object",
+      "properties": {
+        "usernameHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "passwordSalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "passwordVerifier": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "kdfIterations": {
+          "type": "integer"
+        },
+        "hasPin6": {
+          "type": "boolean"
+        },
+        "pin6Salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "pin6Verifier": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "usernameHash",
+        "passwordSalt",
+        "passwordVerifier",
+        "kdfIterations",
+        "hasPin6",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -119,13 +223,31 @@
       "schema": {
         "$ref": "#/entities/VaultMeta"
       },
-      "description": "Per-user E2EE vault key metadata document (document ID 'meta'). Strictly accessible only to its verified owner."
+      "description": "Per-user E2EE vault key metadata document ('meta') or hashed 6-digit Note transfer code ('pin6'). Strictly accessible only to its verified owner."
     },
     "/users/{userId}/secrets/{secretId}": {
       "schema": {
         "$ref": "#/entities/EncryptedSecret"
       },
       "description": "Per-user collection of client-side AES-256-GCM encrypted secrets. Strictly accessible only to its verified owner."
+    },
+    "/credentialAccounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/CredentialAccount"
+      },
+      "description": "Hashed username/password accounts for serverless static hosting (exact doc lookup only; listing and deletion forbidden)."
+    },
+    "/credentialVaults/{vaultId}/meta/{metaDocId}": {
+      "schema": {
+        "$ref": "#/entities/VaultMeta"
+      },
+      "description": "E2EE vault metadata keyed by unguessable 256-bit derived capability ID for serverless credential accounts."
+    },
+    "/credentialVaults/{vaultId}/secrets/{secretId}": {
+      "schema": {
+        "$ref": "#/entities/EncryptedSecret"
+      },
+      "description": "E2EE encrypted secrets keyed by unguessable 256-bit derived capability ID for serverless credential accounts."
     }
   }
 }

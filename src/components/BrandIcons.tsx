@@ -1,143 +1,117 @@
+import { Globe, KeyRound } from 'lucide-react';
 import {
-  CreditCard,
-  FileText,
-  Globe,
-  KeyRound,
-  ShoppingBag,
-  Tv,
-  Triangle,
-} from 'lucide-react';
+  siAndroid,
+  siApple,
+  siBrevo,
+  siGithub,
+  siGoogle,
+  siGooglechrome,
+  siGooglegemini,
+  siInstagram,
+  siNetflix,
+  siNotion,
+  siRender,
+  siResend,
+  siSamsung,
+  siStripe,
+  siVercel,
+  siX,
+  type SimpleIcon,
+} from 'simple-icons';
 import type { ApiServiceId, PasswordSiteId } from '../types';
 
 interface IconProps {
   className?: string;
 }
 
-export function RenderIcon({ className = 'w-4 h-4' }: IconProps) {
+function SimpleBrandSvg({ icon, className = 'w-4 h-4' }: { icon: SimpleIcon; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="currentColor"
+      role="img"
       aria-hidden="true"
       className={className}
     >
-      <path d="M18.263 0C15.14 0 12.607 2.48 12.507 5.58a.435.435 0 0 1-.015.098c-.31 2.976-2.826 5.295-5.884 5.295H.25V24h12.248v-5.736a5.76 5.76 0 0 1 5.764-5.764H24V0h-5.737Z" />
+      <path d={icon.path} />
     </svg>
   );
+}
+
+export function RenderIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siRender} className={className} />;
 }
 
 export function GoogleIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12.24 10.285V14.4h6.806c-.275 1.765-2.056 5.174-6.806 5.174-4.095 0-7.439-3.389-7.439-7.574s3.345-7.574 7.439-7.574c2.33 0 3.891.989 4.785 1.849l3.254-3.138C18.189 1.186 15.479 0 12.24 0c-6.635 0-12 5.365-12 12s5.365 12 12 12c6.926 0 11.52-4.869 11.52-11.726 0-.788-.085-1.39-.189-1.989H12.24Z" />
-    </svg>
-  );
+  return <SimpleBrandSvg icon={siGoogle} className={className} />;
 }
 
 export function AppleIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43Zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45Z" />
-    </svg>
-  );
+  return <SimpleBrandSvg icon={siApple} className={className} />;
 }
 
 export function GitHubIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-    </svg>
-  );
+  return <SimpleBrandSvg icon={siGithub} className={className} />;
 }
 
-export function GoogleAIStudioIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect x="3" y="3" width="18" height="18" rx="4" />
-      <path d="M8 9l3 3-3 3" />
-      <path d="M13 15h3" />
-    </svg>
-  );
+export function VercelIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siVercel} className={className} />;
 }
 
-export function ResendIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M4 3h9.5c3.59 0 6.5 2.462 6.5 5.5 0 2.517-1.99 4.642-4.715 5.29L20.5 21h-4.3l-4.7-6.7H7.5V21H4V3Zm3.5 3.2v4.9h5.8c1.77 0 3.2-1.097 3.2-2.45S15.07 6.2 13.3 6.2H7.5Z" />
-    </svg>
-  );
+export function StripeIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siStripe} className={className} />;
 }
 
-export function BrevoIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M5 3h7.8c3.2 0 5.6 1.75 5.6 4.45 0 1.65-.9 3.05-2.35 3.7 2 .62 3.35 2.2 3.35 4.25 0 3.15-2.65 5.6-6.2 5.6H5V3Zm3.4 3.1v3.7h4.1c1.55 0 2.5-.8 2.5-1.85 0-1.1-.95-1.85-2.5-1.85H8.4Zm0 6.6v5.2h4.6c1.85 0 3-1.05 3-2.6 0-1.55-1.15-2.6-3-2.6H8.4Z" />
-    </svg>
-  );
+export function NotionIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siNotion} className={className} />;
 }
 
 export function XIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siX} className={className} />;
+}
+
+export function InstagramIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siInstagram} className={className} />;
+}
+
+export function NetflixIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siNetflix} className={className} />;
+}
+
+export function ResendIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siResend} className={className} />;
+}
+
+export function BrevoIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siBrevo} className={className} />;
+}
+
+export function GoogleAIStudioIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siGooglegemini} className={className} />;
+}
+
+export function SamsungPassIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siSamsung} className={className} />;
+}
+
+export function AndroidIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siAndroid} className={className} />;
+}
+
+export function ChromeIcon({ className = 'w-4 h-4' }: IconProps) {
+  return <SimpleBrandSvg icon={siGooglechrome} className={className} />;
+}
+
+export function AmazonIcon({ className = 'w-4 h-4' }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="currentColor"
+      role="img"
       aria-hidden="true"
       className={className}
     >
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  );
-}
-
-export function InstagramIcon({ className = 'w-4 h-4' }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect x="2" y="2" width="20" height="20" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
+      <path d="M13.958 10.09c0 1.232.029 2.256-.591 3.351-.502.891-1.301 1.438-2.186 1.438-1.214 0-1.922-.924-1.922-2.292 0-2.692 2.415-3.182 4.7-3.182v.685zm3.186 7.705a.66.66 0 0 1-.753.076c-1.059-.879-1.249-1.286-1.832-2.123-1.75 1.785-2.99 2.318-5.261 2.318-2.685 0-4.777-1.656-4.777-4.97 0-2.592 1.404-4.355 3.401-5.222 1.732-.761 4.151-.898 5.999-1.106v-.413c0-.76.061-1.66-.384-2.315-.384-.581-1.123-.822-1.774-.822-1.206 0-2.28.618-2.543 1.901-.054.285-.263.566-.549.58l-3.063-.331c-.258-.058-.544-.266-.472-.66C5.677 1.38 8.711 0 11.439 0c1.391 0 3.208.37 4.304 1.425 1.39 1.301 1.257 3.035 1.257 4.922v4.458c0 1.341.556 1.928 1.078 2.651.184.258.224.568-.011.76-.584.491-1.622 1.404-2.192 1.916l-.731-.337zm3.437 2.261c-2.633 1.94-6.447 2.971-9.73 2.971-4.602 0-8.745-1.703-11.874-4.535-.246-.222-.026-.526.269-.352 3.377 1.965 7.556 3.147 11.873 3.147 2.912 0 6.115-.603 9.062-1.855.444-.189.816.292.4.624zm1.095-1.25c-.336-.431-2.222-.204-3.069-.102-.257.031-.296-.193-.065-.354 1.503-1.057 3.968-.752 4.255-.398.288.356-.076 2.825-1.484 4.004-.216.181-.422.084-.326-.155.317-.791 1.025-2.564.689-2.995z" />
     </svg>
   );
 }
@@ -148,24 +122,26 @@ export function SiteIcon({ id, className = 'w-4 h-4' }: { id: PasswordSiteId; cl
       return <GoogleIcon className={className} />;
     case 'apple':
       return <AppleIcon className={className} />;
+    case 'samsung_pass':
+      return <SamsungPassIcon className={className} />;
     case 'github':
       return <GitHubIcon className={className} />;
     case 'render':
       return <RenderIcon className={className} />;
     case 'vercel':
-      return <Triangle className={className} />;
+      return <VercelIcon className={className} />;
     case 'stripe':
-      return <CreditCard className={className} />;
+      return <StripeIcon className={className} />;
     case 'notion':
-      return <FileText className={className} />;
+      return <NotionIcon className={className} />;
     case 'amazon':
-      return <ShoppingBag className={className} />;
+      return <AmazonIcon className={className} />;
     case 'x':
       return <XIcon className={className} />;
     case 'instagram':
       return <InstagramIcon className={className} />;
     case 'netflix':
-      return <Tv className={className} />;
+      return <NetflixIcon className={className} />;
     default:
       return <Globe className={className} />;
   }

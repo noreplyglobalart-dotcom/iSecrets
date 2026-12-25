@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "gen-lang-client-0829036509"
+  },
+  "targets": {
+    "gen-lang-client-0829036509": {
+      "hosting": {
+        "isecrets": [
+          "isecrets"
+        ]
+      }
+    }
+  }
+}

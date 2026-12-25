@@ -11,6 +11,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isSha256Hex(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -39,7 +43,7 @@ service cloud.firestore {
     }
 
     // ---- Validation Blueprints ----
-    function isValidVaultMeta(data, userId) {
+    function isValidVaultMeta(data, ownerId) {
       return data.keys().hasAll([
           'ownerId',
           'kdfSalt',
@@ -61,8 +65,7 @@ service cloud.firestore {
           'updatedAt'
         ])
         && data.ownerId is string
-        && data.ownerId == userId
-        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
         && isValidId(data.ownerId)
         && isBase64(data.kdfSalt, 16, 128)
         && data.kdfIterations is int
@@ -77,7 +80,36 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidEncryptedSecret(data, userId) {
+    function isValidPin6Meta(data, ownerId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'pin6Salt',
+          'pin6Verifier',
+          'kdfIterations',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'pin6Salt',
+          'pin6Verifier',
+          'kdfIterations',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == ownerId
+        && isValidId(data.ownerId)
+        && isBase64(data.pin6Salt, 16, 128)
+        && isBase64(data.pin6Verifier, 32, 128)
+        && data.kdfIterations is int
+        && data.kdfIterations >= 100000
+        && data.kdfIterations <= 500000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedSecret(data, ownerId) {
       return data.keys().hasAll([
           'ownerId',
           'ciphertext',
@@ -95,8 +127,7 @@ service cloud.firestore {
           'updatedAt'
         ])
         && data.ownerId is string
-        && data.ownerId == userId
-        && data.ownerId == request.auth.uid
+        && data.ownerId == ownerId
         && isValidId(data.ownerId)
         && isBase64(data.ciphertext, 16, 32768)
         && isBase64(data.iv, 12, 64)
@@ -107,39 +138,93 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // ---- Vault Metadata (Wrapped DEK Envelope) ----
+    function isValidCredentialAccount(data, accountId) {
+      return data.keys().hasAll([
+          'usernameHash',
+          'passwordSalt',
+          'passwordVerifier',
+          'kdfIterations',
+          'hasPin6',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'usernameHash',
+          'passwordSalt',
+          'passwordVerifier',
+          'kdfIterations',
+          'hasPin6',
+          'pin6Salt',
+          'pin6Verifier',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isSha256Hex(accountId)
+        && data.usernameHash == accountId
+        && isBase64(data.passwordSalt, 16, 128)
+        && isBase64(data.passwordVerifier, 32, 128)
+        && data.kdfIterations is int
+        && data.kdfIterations >= 100000
+        && data.kdfIterations <= 500000
+        && data.hasPin6 is bool
+        && (
+          (!data.hasPin6 && !('pin6Salt' in data) && !('pin6Verifier' in data)) ||
+          (data.hasPin6 && isBase64(data.pin6Salt, 16, 128) && isBase64(data.pin6Verifier, 32, 128))
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Google Auth Vault Metadata & PIN6 ----
     match /users/{userId}/vault/{vaultDocId} {
-      allow get: if isOwner(userId) && isValidId(userId) && vaultDocId == 'meta';
+      allow get: if isOwner(userId) && isValidId(userId) && (vaultDocId == 'meta' || vaultDocId == 'pin6');
 
       allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
 
       allow create: if isOwner(userId)
         && isValidId(userId)
-        && vaultDocId == 'meta'
-        && isValidVaultMeta(incoming(), userId)
+        && (
+          (vaultDocId == 'meta' && isValidVaultMeta(incoming(), userId)) ||
+          (vaultDocId == 'pin6' && isValidPin6Meta(incoming(), userId))
+        )
+        && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isOwner(userId)
         && isValidId(userId)
-        && vaultDocId == 'meta'
-        && isValidVaultMeta(incoming(), userId)
+        && (
+          (
+            vaultDocId == 'meta'
+            && isValidVaultMeta(incoming(), userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'kdfSalt',
+              'kdfIterations',
+              'wrappedDek',
+              'wrappedDekIv',
+              'keyVersion',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            vaultDocId == 'pin6'
+            && isValidPin6Meta(incoming(), userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'pin6Salt',
+              'pin6Verifier',
+              'kdfIterations',
+              'updatedAt'
+            ])
+          )
+        )
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'kdfSalt',
-          'kdfIterations',
-          'wrappedDek',
-          'wrappedDekIv',
-          'keyVersion',
-          'updatedAt'
-        ]);
+        && incoming().updatedAt == request.time;
 
-      allow delete: if isOwner(userId) && isValidId(userId) && vaultDocId == 'meta';
+      allow delete: if isOwner(userId) && isValidId(userId) && (vaultDocId == 'meta' || vaultDocId == 'pin6');
     }
 
-    // ---- Encrypted Secrets Subcollection ----
+    // ---- Google Auth Encrypted Secrets Subcollection ----
     match /users/{userId}/secrets/{secretId} {
       allow get: if isOwner(userId) && isValidId(userId) && isValidId(secretId);
 
@@ -149,6 +234,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidId(secretId)
         && isValidEncryptedSecret(incoming(), userId)
+        && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -167,6 +253,88 @@ service cloud.firestore {
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId) && isValidId(secretId);
+    }
+
+    // ---- Serverless Custom Username/Password Accounts (No list, no delete, hashed verifiers only) ----
+    match /credentialAccounts/{accountId} {
+      allow get: if isSha256Hex(accountId);
+      allow list: if false;
+
+      allow create: if isSha256Hex(accountId)
+        && isValidCredentialAccount(incoming(), accountId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSha256Hex(accountId)
+        && isValidCredentialAccount(incoming(), accountId)
+        && incoming().usernameHash == existing().usernameHash
+        && incoming().passwordSalt == existing().passwordSalt
+        && incoming().passwordVerifier == existing().passwordVerifier
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hasPin6',
+          'pin6Salt',
+          'pin6Verifier',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ---- Serverless Capability-Addressed Encrypted Vaults (256-bit unguessable vaultId) ----
+    match /credentialVaults/{vaultId}/meta/{metaDocId} {
+      allow get: if isSha256Hex(vaultId) && metaDocId == 'meta';
+      allow list: if false;
+
+      allow create: if isSha256Hex(vaultId)
+        && metaDocId == 'meta'
+        && isValidVaultMeta(incoming(), vaultId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSha256Hex(vaultId)
+        && metaDocId == 'meta'
+        && isValidVaultMeta(incoming(), vaultId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kdfSalt',
+          'kdfIterations',
+          'wrappedDek',
+          'wrappedDekIv',
+          'keyVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /credentialVaults/{vaultId}/secrets/{secretId} {
+      allow get: if isSha256Hex(vaultId) && isValidId(secretId);
+      allow list: if isSha256Hex(vaultId) && resource.data.ownerId == vaultId;
+
+      allow create: if isSha256Hex(vaultId)
+        && isValidId(secretId)
+        && isValidEncryptedSecret(incoming(), vaultId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSha256Hex(vaultId)
+        && isValidId(secretId)
+        && isValidEncryptedSecret(incoming(), vaultId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ciphertext',
+          'iv',
+          'keyVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSha256Hex(vaultId) && isValidId(secretId);
     }
   }
 }

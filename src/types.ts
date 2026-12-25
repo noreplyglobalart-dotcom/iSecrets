@@ -1,10 +1,11 @@
 export type SecretType = 'password' | 'api_key' | 'number' | 'note' | 'project';
 
-export type AuthMethod = 'standard' | 'google' | 'apple';
+export type AuthMethod = 'standard' | 'google' | 'apple' | 'samsung_pass';
 
 export type PasswordSiteId =
   | 'google'
   | 'apple'
+  | 'samsung_pass'
   | 'github'
   | 'render'
   | 'vercel'
@@ -70,6 +71,9 @@ export interface CachedUserSession {
   uid: string;
   email: string;
   displayName: string;
+  provider: 'google' | 'credentials';
+  usernameHash?: string;
+  hasPin6?: boolean;
 }
 
 export const DEFAULT_CATEGORIES: Record<SecretType, string> = {
@@ -83,6 +87,7 @@ export const DEFAULT_CATEGORIES: Record<SecretType, string> = {
 export const PASSWORD_SITES: { id: PasswordSiteId; label: string }[] = [
   { id: 'google', label: 'Google' },
   { id: 'apple', label: 'Apple' },
+  { id: 'samsung_pass', label: 'Samsung Pass' },
   { id: 'github', label: 'GitHub' },
   { id: 'render', label: 'Render' },
   { id: 'vercel', label: 'Vercel' },
