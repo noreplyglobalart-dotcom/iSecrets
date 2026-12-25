@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "VaultMeta": {
+      "title": "VaultMeta",
+      "description": "End-to-end encrypted vault key envelope storing the wrapped 256-bit DEK and PBKDF2 derivation parameters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the vault owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kdfSalt": {
+          "type": "string",
+          "description": "Base64-encoded random salt for PBKDF2-SHA256 key derivation.",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "kdfIterations": {
+          "type": "integer",
+          "description": "PBKDF2 iteration count."
+        },
+        "wrappedDek": {
+          "type": "string",
+          "description": "Base64-encoded AES-256-GCM wrapped master vault key.",
+          "minLength": 16,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "wrappedDekIv": {
+          "type": "string",
+          "description": "Base64-encoded 12-byte IV used to wrap the vault key.",
+          "minLength": 12,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "keyVersion": {
+          "type": "integer",
+          "description": "Key rotation version number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "kdfSalt",
+        "kdfIterations",
+        "wrappedDek",
+        "wrappedDekIv",
+        "keyVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedSecret": {
+      "title": "EncryptedSecret",
+      "description": "Opaque AES-256-GCM encrypted secret record. Category, title, value, type, service, and notes exist only inside ciphertext.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the secret owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "Base64-encoded AES-256-GCM ciphertext of the secret JSON payload.",
+          "minLength": 16,
+          "maxLength": 32768,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "iv": {
+          "type": "string",
+          "description": "Base64-encoded 12-byte initialization vector.",
+          "minLength": 12,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "keyVersion": {
+          "type": "integer",
+          "description": "Vault DEK version used for encryption."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ciphertext",
+        "iv",
+        "keyVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/vault/{vaultDocId}": {
+      "schema": {
+        "$ref": "#/entities/VaultMeta"
+      },
+      "description": "Per-user E2EE vault key metadata document (document ID 'meta'). Strictly accessible only to its verified owner."
+    },
+    "/users/{userId}/secrets/{secretId}": {
+      "schema": {
+        "$ref": "#/entities/EncryptedSecret"
+      },
+      "description": "Per-user collection of client-side AES-256-GCM encrypted secrets. Strictly accessible only to its verified owner."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "iSecrets",
+  "description": "Gestionnaire de secrets utilitaire avec chiffrement de bout en bout, verrouillage biométrique ou PIN et accès hors-ligne.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

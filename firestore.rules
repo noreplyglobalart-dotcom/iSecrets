@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Hardened Global Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBase64(val, minLen, maxLen) {
+      return val is string
+        && val.size() >= minLen
+        && val.size() <= maxLen
+        && val.matches('^[A-Za-z0-9+/=]+$');
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidVaultMeta(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'kdfSalt',
+          'kdfIterations',
+          'wrappedDek',
+          'wrappedDekIv',
+          'keyVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'kdfSalt',
+          'kdfIterations',
+          'wrappedDek',
+          'wrappedDekIv',
+          'keyVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBase64(data.kdfSalt, 16, 128)
+        && data.kdfIterations is int
+        && data.kdfIterations >= 100000
+        && data.kdfIterations <= 500000
+        && isBase64(data.wrappedDek, 16, 512)
+        && isBase64(data.wrappedDekIv, 12, 64)
+        && data.keyVersion is int
+        && data.keyVersion >= 1
+        && data.keyVersion <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedSecret(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'ciphertext',
+          'iv',
+          'keyVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'ciphertext',
+          'iv',
+          'keyVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBase64(data.ciphertext, 16, 32768)
+        && isBase64(data.iv, 12, 64)
+        && data.keyVersion is int
+        && data.keyVersion >= 1
+        && data.keyVersion <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Vault Metadata (Wrapped DEK Envelope) ----
+    match /users/{userId}/vault/{vaultDocId} {
+      allow get: if isOwner(userId) && isValidId(userId) && vaultDocId == 'meta';
+
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && vaultDocId == 'meta'
+        && isValidVaultMeta(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && vaultDocId == 'meta'
+        && isValidVaultMeta(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kdfSalt',
+          'kdfIterations',
+          'wrappedDek',
+          'wrappedDekIv',
+          'keyVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && vaultDocId == 'meta';
+    }
+
+    // ---- Encrypted Secrets Subcollection ----
+    match /users/{userId}/secrets/{secretId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(secretId);
+
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(secretId)
+        && isValidEncryptedSecret(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(secretId)
+        && isValidEncryptedSecret(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ciphertext',
+          'iv',
+          'keyVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(secretId);
+    }
+  }
+}
